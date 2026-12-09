@@ -106,3 +106,9 @@ Smoke test (asal AI key ke saath): `npx tsx --env-file=.env scripts/smoke-ai-wor
 - Tax/fee rates (`src/lib/tax.ts`) secondary sources se hain — har rule par `verify: true` hai. Live istemal se pehle FBR Finance Act / rate card aur provincial Board of Revenue se tasdeeq karein.
 - Agreement/receipt templates hain, qanooni dastawez nahi — wakeel se review karwayein.
 - Number masking abhi screen-level hai (list/export); call/WhatsApp button par number zaroor istemal hota hai. Poori masking ke liye Phase 2 mein call-bridge/WhatsApp API chahiye.
+
+## License
+
+Copyright (c) 2026 Muhammad Jahanzeb Memon. All rights reserved.
+
+This code is **source-available, not open source**: you may read it, but you may not use, host, copy, modify, sell or redistribute it without written permission. See [LICENSE](LICENSE).

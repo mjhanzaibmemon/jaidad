@@ -41,5 +41,7 @@
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
-  }
+  },
+  "license": "SEE LICENSE IN LICENSE",
+  "author": "Muhammad Jahanzeb Memon"
 }

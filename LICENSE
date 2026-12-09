@@ -1,0 +1,39 @@
+Jaidad OS — Proprietary Source-Available License
+
+Copyright (c) 2026 Muhammad Jahanzeb Memon. All rights reserved.
+
+This repository is published so that its source code can be read and evaluated.
+Publishing the code does not grant any licence to use it beyond what is written below.
+
+1. Permitted
+   You may view and read the source code on GitHub, and download a copy solely to
+   review it, for example to evaluate the author's work for hiring purposes.
+
+2. Not permitted without the copyright holder's prior written permission
+   a. Using the software, or any part of it, to run a product or service, whether
+      paid or free, including hosting it for yourself or for others.
+   b. Selling, sublicensing, renting, or otherwise commercially exploiting the
+      software or any part of it.
+   c. Copying, modifying, merging, publishing, or distributing the software or any
+      derivative work.
+   d. Removing or altering this notice or any copyright notice, or presenting the
+      software or any part of it as your own work.
+
+3. Contributions
+   Any contribution submitted to this repository is licensed to the copyright
+   holder under the same terms, and the copyright holder may use it without
+   restriction.
+
+4. No warranty
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+   FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT
+   HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+   OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+   SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+5. Third-party software
+   Third-party packages used by this project remain under their own licences.
+
+For licensing, white-label or commercial use, contact the copyright holder through
+https://github.com/mjhanzaibmemon.
