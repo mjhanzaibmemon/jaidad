@@ -1,0 +1,16 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	# uploads (documents, payment screenshots) are limited in the app; keep the proxy limit a bit higher
+	request_body {
+		max_size 25MB
+	}
+	reverse_proxy app:3000
+	log {
+		output stdout
+		format console
+	}
+}

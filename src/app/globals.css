@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-50: #ecfdf5;
+  --color-brand-100: #d1fae5;
+  --color-brand-500: #10b981;
+  --color-brand-600: #059669;
+  --color-brand-700: #047857;
+  --color-brand-900: #064e3b;
+  --font-sans: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-urdu: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Segoe UI", serif;
+}
+
+html { -webkit-tap-highlight-color: transparent; }
+body { background: var(--color-slate-50); color: var(--color-slate-800); -webkit-font-smoothing: antialiased; }
+[dir="rtl"] body { font-family: var(--font-urdu); }
+/* grid items must be allowed to shrink on phones, otherwise wide tables push the page sideways */
+.grid > * { min-width: 0; }
+
+/* Tailwind v4: reusable component classes are declared with @utility */
+@utility card { @apply rounded-xl border border-slate-200 bg-white shadow-sm; }
+@utility btn { @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:opacity-50 cursor-pointer; }
+@utility btn-primary { @apply btn bg-brand-600 text-white hover:bg-brand-700; }
+@utility btn-ghost { @apply btn border border-slate-200 bg-white text-slate-700 hover:bg-slate-50; }
+@utility btn-danger { @apply btn bg-rose-600 text-white hover:bg-rose-700; }
+@utility btn-wa { @apply btn bg-[#25D366] text-white hover:brightness-95; }
+@utility input { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100; }
+@utility label { @apply mb-1 block text-xs font-medium text-slate-600; }
+@utility badge { @apply inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold; }
+@utility th { @apply px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500; }
+@utility td { @apply px-3 py-2.5 text-sm; }
+@utility h1 { @apply text-xl font-bold text-slate-900; }
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+}

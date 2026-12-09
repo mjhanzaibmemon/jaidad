@@ -1,0 +1,12 @@
+{
+  "name": "Jaidad OS",
+  "short_name": "Jaidad",
+  "description": "Real estate CRM + ERP for Pakistan",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#059669",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

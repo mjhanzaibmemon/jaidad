@@ -1,0 +1,45 @@
+{
+  "name": "jaidad",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Jaidad OS - Pakistan ka real estate CRM + ERP (MVP)",
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "node .next/standalone/server.js",
+    "typecheck": "tsc --noEmit",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:reset": "prisma migrate reset --force --skip-seed && tsx prisma/seed.ts",
+    "setup": "prisma migrate deploy && tsx prisma/seed.ts",
+    "postinstall": "prisma generate",
+    "db:dev": "prisma dev --name jaidad --db-port 51214 --shadow-db-port 51215 --detach",
+    "db:migrate": "prisma migrate deploy",
+    "smoke": "tsx --env-file=.env scripts/smoke-ai-workflows.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.16.0",
+    "bcryptjs": "^3.0.2",
+    "jose": "^6.0.11",
+    "mammoth": "^1.13.1",
+    "next": "^15.5.0",
+    "nodemailer": "^10.6.5",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "unpdf": "^3.0.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.0",
+    "@types/node": "^22.0.0",
+    "@types/nodemailer": "^8.0.2",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "prisma": "^6.16.0",
+    "tailwindcss": "^4.1.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.8.0"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  }
+}

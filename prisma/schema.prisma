@@ -1,0 +1,802 @@
+// Jaidad OS - data model (MVP)
+// Multi-tenant: every business row belongs to an Agency (tenant).
+// PostgreSQL everywhere. Local dev: `npx prisma dev` (bundled local Postgres) or any Postgres URL.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Agency {
+  id            String   @id @default(cuid())
+  name          String
+  city          String   @default("Lahore")
+  phone         String?
+  address       String?
+  type          String   @default("AGENCY") // AGENCY | DEVELOPER | SOCIETY | SOLO
+  plan          String   @default("TRIAL") // TRIAL | SOLO | AGENCY5 | AGENCY15 | UNLIMITED
+  trialEndsAt   DateTime?
+  apiKey        String   @unique @default(cuid()) // for lead webhooks
+  dnfbpNumber   String?
+  waCredits     Int      @default(100)
+  maskNumbers   Boolean  @default(true) // hide client phone from agents
+  // where buyers pay (shown on the buyer portal)
+  bankName      String?
+  bankTitle     String?
+  iban          String?
+  raastId       String?  // Raast ID (mobile number / alias)
+  jazzcashNumber String?
+  easypaisaNumber String?
+  paymentNote   String?
+  // WhatsApp Cloud API connection (token stored encrypted)
+  waPhoneNumberId String? @unique
+  waTokenEnc      String?
+  waDisplayNumber String?
+  waTemplateReminder String? // approved utility template for installment reminders
+  waTemplateFollowup String? // approved template to reopen a closed 24h window
+  waTemplateLang  String  @default("en")
+  // AI bot
+  aiAutoReply   Boolean  @default(true)
+  aiMaxReplies  Int      @default(8)  // per conversation before handing to a human
+  aiTone        String?  // extra instructions for the bot
+  // email (SMTP) for proposals & follow-up sequences; password stored encrypted
+  smtpHost      String?
+  smtpPort      Int      @default(587)
+  smtpUser      String?
+  smtpPassEnc   String?
+  smtpFrom      String?
+  disabledWorkflows String @default("") // comma-separated workflow keys switched off
+  createdAt     DateTime @default(now())
+
+  paymentProofs PaymentProof[]
+  conversations Conversation[]
+
+  users        User[]
+  leads        Lead[]
+  properties   Property[]
+  projects     Project[]
+  deals        Deal[]
+  activities   Activity[]
+  payments     Payment[]
+  installments Installment[]
+  auditLogs    AuditLog[]
+  messages     Message[]
+  coBrokes     CoBrokeRequest[] @relation("RequesterAgency")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  agencyId     String
+  agency       Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  name         String
+  email        String   @unique
+  phone        String?
+  passwordHash String
+  role         String   @default("AGENT") // OWNER | MANAGER | AGENT
+  active       Boolean  @default(true)
+  lastLeadAt   DateTime? // for round-robin routing
+  createdAt    DateTime @default(now())
+
+  leads      Lead[]
+  activities Activity[]
+  deals      Deal[]
+}
+
+model Lead {
+  id          String   @id @default(cuid())
+  agencyId    String
+  agency      Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  assignedId  String?
+  assigned    User?    @relation(fields: [assignedId], references: [id], onDelete: SetNull)
+
+  name        String
+  phone       String
+  email       String?
+  cnic        String?
+  source      String   @default("WALK_IN") // ZAMEEN | GRAANA | OLX | FACEBOOK | INSTAGRAM | WEBSITE | WHATSAPP | WALK_IN | REFERRAL | OTHER
+  stage       String   @default("NEW") // NEW | CONTACTED | VISIT | NEGOTIATION | TOKEN | WON | LOST
+  temperature String   @default("WARM") // HOT | WARM | COLD
+  lostReason  String?
+
+  // requirement
+  purpose     String   @default("BUY") // BUY | SELL | RENT | RENT_OUT | INVEST
+  propertyType String? // PLOT | HOUSE | FLAT | SHOP | OFFICE | FILE | FARMHOUSE | LAND
+  city        String?
+  area        String?  // society / area, e.g. "DHA Phase 6"
+  sizeMin     Float?   // in marla
+  sizeMax     Float?
+  budgetMin   Float?   // PKR
+  budgetMax   Float?
+  notes       String?
+
+  // overseas
+  overseas    Boolean  @default(false)
+  country     String?
+  timezone    String?
+
+  nextFollowUp DateTime?
+  lastContactAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  activities Activity[]
+  deals      Deal[]
+
+  @@index([agencyId, stage])
+  @@index([agencyId, nextFollowUp])
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  agencyId  String
+  agency    Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  leadId    String?
+  lead      Lead?    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  type      String   // NOTE | CALL | WHATSAPP | VISIT | MEETING | STAGE | SYSTEM
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([leadId])
+}
+
+// Society / developer project hierarchy: Project -> Block -> Plot/Unit (Property)
+model Project {
+  id          String   @id @default(cuid())
+  agencyId    String
+  agency      Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  name        String   // e.g. "DHA Lahore Phase 9 Prism"
+  city        String
+  developer   String?
+  authority   String?  // LDA | CDA | RDA | DHA | FDA | Cooperative | Other
+  approvalStatus String @default("UNKNOWN") // APPROVED | PENDING | ILLEGAL | UNKNOWN
+  maintenancePerMarla Float @default(0) // monthly maintenance charge per marla (society)
+  transferFee  Float   @default(0)      // society transfer fee
+  isConstruction Boolean @default(false) // show in construction module
+  nocNumber   String?
+  legalSourceUrl String?
+  blocks      String   @default("") // comma separated block names
+  createdAt   DateTime @default(now())
+
+  properties Property[]
+}
+
+model Property {
+  id           String   @id @default(cuid())
+  agencyId     String
+  agency       Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  projectId    String?
+  project      Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  title        String
+  category     String   @default("SALE") // SALE | RENT
+  type         String   @default("PLOT") // PLOT | HOUSE | FLAT | SHOP | OFFICE | FILE | FARMHOUSE | LAND
+  city         String
+  area         String   // society / area text
+  block        String?
+  plotNo       String?
+  size         Float    // numeric size
+  sizeUnit     String   @default("MARLA") // MARLA | KANAL | SQFT | SQYD
+  sizeMarla    Float    // normalised size in marla for search
+  price        Float    // demand in PKR (total; for rent = monthly)
+  bedrooms     Int?
+  bathrooms    Int?
+  corner       Boolean  @default(false)
+  parkFacing   Boolean  @default(false)
+  mainBoulevard Boolean @default(false)
+  fileStatus   String?  // for FILE type: OPEN | ALLOCATED | POSSESSION | BALLOTED
+  description  String?
+  photos       String   @default("") // newline-separated URLs
+
+  ownerName    String?
+  ownerPhone   String?
+  ownerCnic    String?
+
+  status       String   @default("AVAILABLE") // AVAILABLE | HOLD | SOLD | RENTED | OFF_MARKET
+  holdUntil    DateTime?
+  holdById     String?
+  verified     Boolean  @default(false) // documents checked
+  sharedOnMarket Boolean @default(false) // visible in dealer marketplace
+  coBrokeSplit Float    @default(50) // % of commission offered to co-broker
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  deals      Deal[]
+  coBrokes   CoBrokeRequest[]
+
+  @@index([agencyId, status])
+  @@index([sharedOnMarket])
+}
+
+model Deal {
+  id            String   @id @default(cuid())
+  agencyId      String
+  agency        Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  leadId        String?
+  lead          Lead?    @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  propertyId    String?
+  property      Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  agentId       String?
+  agent         User?    @relation(fields: [agentId], references: [id], onDelete: SetNull)
+
+  title         String
+  kind          String   @default("SALE") // SALE | RENT
+  stage         String   @default("TOKEN") // TOKEN | BAYANA | DOCS | NDC | TRANSFER | COMPLETE | CANCELLED
+  buyerName     String
+  buyerPhone    String?
+  buyerCnic     String?
+  buyerFiler    Boolean  @default(true)
+  sellerName    String?
+  sellerPhone   String?
+  sellerCnic    String?
+  sellerFiler   Boolean  @default(true)
+
+  price         Float
+  tokenAmount   Float    @default(0)
+  commissionPct Float    @default(1)  // % of price (sale) or months of rent
+  commissionSplitAgent Float @default(30) // % of commission to agent
+  coBrokerName  String?
+  coBrokerSplit Float    @default(0) // % of commission to co-broker
+
+  transferDate  DateTime?
+  notes         String?
+  portalToken   String?  @unique // secret link for the buyer portal
+  portalViewedAt DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  installments Installment[]
+  payments     Payment[]
+  proofs       PaymentProof[]
+}
+
+// Buyer-submitted "I have paid" proof from the portal; agency approves -> becomes a Payment
+model PaymentProof {
+  id            String   @id @default(cuid())
+  agencyId      String
+  agency        Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  dealId        String
+  deal          Deal     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  installmentId String?
+  amount        Float
+  method        String   // RAAST | IBFT | JAZZCASH | EASYPAISA | CHEQUE | CASH_DEPOSIT
+  reference     String   // transaction id / cheque no
+  paidAt        DateTime
+  payerName     String?
+  note          String?
+  imageData     String?  // data URL of screenshot (<= 2 MB)
+  status        String   @default("PENDING") // PENDING | APPROVED | REJECTED
+  reviewedBy    String?
+  reviewedAt    DateTime?
+  rejectReason  String?
+  paymentId     String?
+  createdAt     DateTime @default(now())
+
+  @@index([agencyId, status])
+}
+
+model Installment {
+  id        String   @id @default(cuid())
+  agencyId  String
+  agency    Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  dealId    String
+  deal      Deal     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  label     String   // "Down payment", "Installment 3", "On possession"
+  dueDate   DateTime
+  amount    Float
+  paid      Float    @default(0)
+  status    String   @default("DUE") // DUE | PARTIAL | PAID | OVERDUE (computed on read)
+  remindedAt DateTime?
+
+  payments Payment[]
+
+  @@index([agencyId, dueDate])
+}
+
+model Payment {
+  id            String   @id @default(cuid())
+  agencyId      String
+  agency        Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  dealId        String
+  deal          Deal     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  installmentId String?
+  installment   Installment? @relation(fields: [installmentId], references: [id], onDelete: SetNull)
+  amount        Float
+  method        String   // CASH | CHEQUE | PDC | IBFT | RAAST | JAZZCASH | EASYPAISA | PAY_ORDER
+  reference     String?  // cheque no / transaction id
+  chequeDate    DateTime?
+  chequeStatus  String?  // PENDING | DEPOSITED | CLEARED | BOUNCED  (for CHEQUE/PDC)
+  receivedAt    DateTime @default(now())
+  note          String?
+}
+
+model CoBrokeRequest {
+  id                String   @id @default(cuid())
+  propertyId        String
+  property          Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  requesterAgencyId String
+  requesterAgency   Agency   @relation("RequesterAgency", fields: [requesterAgencyId], references: [id], onDelete: Cascade)
+  requesterName     String
+  message           String?
+  status            String   @default("PENDING") // PENDING | ACCEPTED | REJECTED
+  createdAt         DateTime @default(now())
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  agencyId  String
+  agency    Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  leadId    String?
+  conversationId String?
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  channel   String   @default("WHATSAPP") // WHATSAPP | SMS | EMAIL
+  direction String   @default("OUT") // IN | OUT
+  sender    String?  // CUSTOMER | AI | user name | SYSTEM
+  category  String   @default("UTILITY") // UTILITY | MARKETING | SERVICE
+  to        String
+  body      String
+  waMessageId String? @unique
+  status    String   @default("QUEUED") // QUEUED | SENT | DELIVERED | READ | RECEIVED | OPENED_LINK | SIMULATED | FAILED
+  error     String?
+  charged   Boolean  @default(false) // consumed a WhatsApp credit
+  createdAt DateTime @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+// One WhatsApp thread per customer number per agency (shared team inbox)
+model Conversation {
+  id            String   @id @default(cuid())
+  agencyId      String
+  agency        Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  phone         String   // international digits, e.g. 923001234567
+  name          String?
+  leadId        String?
+  mode          String   @default("AI") // AI | HUMAN
+  handoffReason String?
+  assignedId    String?
+  aiReplies     Int      @default(0)
+  unread        Int      @default(0)
+  lastInboundAt DateTime?
+  lastMessageAt DateTime @default(now())
+  lastPreview   String?
+  createdAt     DateTime @default(now())
+
+  messages Message[]
+
+  @@unique([agencyId, phone])
+  @@index([agencyId, lastMessageAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  agencyId  String
+  agency    Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  userId    String?
+  userName  String?
+  action    String
+  entity    String
+  entityId  String?
+  detail    String?
+  createdAt DateTime @default(now())
+
+  @@index([agencyId, createdAt])
+}
+
+// ======================= ACCOUNTING (double entry) =======================
+model Account {
+  id        String   @id @default(cuid())
+  agencyId  String
+  code      String
+  name      String
+  type      String   // ASSET | LIABILITY | EQUITY | INCOME | EXPENSE
+  sysKey    String?  // CASH | BANK | WALLET | AR_COMMISSION | CUSTOMER_ADVANCES | SALES | COMMISSION_INCOME | ...
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  lines     JournalLine[]
+
+  @@unique([agencyId, code])
+  @@index([agencyId, sysKey])
+}
+
+model JournalEntry {
+  id        String   @id @default(cuid())
+  agencyId  String
+  date      DateTime
+  memo      String
+  source    String   @default("MANUAL") // MANUAL | PAYMENT | COMMISSION | SALE | EXPENSE | PO | CONTRACTOR | RENT | MAINTENANCE | TRANSFER_FEE | PAYROLL
+  sourceId  String?
+  projectId String?
+  createdBy String?
+  createdAt DateTime @default(now())
+  lines     JournalLine[]
+
+  @@unique([agencyId, source, sourceId])
+  @@index([agencyId, date])
+}
+
+model JournalLine {
+  id        String       @id @default(cuid())
+  entryId   String
+  entry     JournalEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  accountId String
+  account   Account      @relation(fields: [accountId], references: [id])
+  debit     Float        @default(0)
+  credit    Float        @default(0)
+  note      String?
+
+  @@index([accountId])
+}
+
+model Expense {
+  id           String   @id @default(cuid())
+  agencyId     String
+  date         DateTime
+  accountId    String
+  paidFromId   String
+  amount       Float
+  vendor       String?
+  note         String?
+  projectId    String?
+  budgetLineId String?
+  createdBy    String?
+  createdAt    DateTime @default(now())
+}
+
+// ======================= SOCIETY =======================
+model Ballot {
+  id        String   @id @default(cuid())
+  agencyId  String
+  projectId String
+  name      String
+  sizeMarla Float
+  seed      String?
+  status    String   @default("DRAFT") // DRAFT | DONE
+  runAt     DateTime?
+  runBy     String?
+  createdAt DateTime @default(now())
+  results   BallotResult[]
+}
+
+model BallotResult {
+  id         String @id @default(cuid())
+  ballotId   String
+  ballot     Ballot @relation(fields: [ballotId], references: [id], onDelete: Cascade)
+  fileId     String
+  plotId     String
+  memberName String
+  position   Int
+}
+
+model TransferRequest {
+  id          String   @id @default(cuid())
+  agencyId    String
+  propertyId  String
+  dealId      String?
+  fromName    String
+  fromCnic    String?
+  toName      String
+  toCnic      String?
+  toPhone     String?
+  status      String   @default("APPLIED") // APPLIED | NDC_ISSUED | BIOMETRIC | TRANSFERRED | REJECTED
+  fee         Float    @default(0)
+  feePaid     Boolean  @default(false)
+  ndcNumber   String?
+  psid        String?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model MaintenanceBill {
+  id         String   @id @default(cuid())
+  agencyId   String
+  propertyId String
+  period     String
+  amount     Float
+  paid       Float    @default(0)
+  dueDate    DateTime
+  paidAt     DateTime?
+  method     String?
+  createdAt  DateTime @default(now())
+
+  @@unique([propertyId, period])
+  @@index([agencyId, period])
+}
+
+// ======================= RENTALS =======================
+model Lease {
+  id            String   @id @default(cuid())
+  agencyId      String
+  propertyId    String?
+  title         String
+  tenantName    String
+  tenantPhone   String?
+  tenantCnic    String?
+  landlordName  String?
+  landlordPhone String?
+  startDate     DateTime
+  endDate       DateTime
+  monthlyRent   Float
+  deposit       Float    @default(0)
+  escalationPct Float    @default(10)
+  dueDay        Int      @default(5)
+  commission    Float    @default(0)
+  manageRent    Boolean  @default(false)
+  policeRegNo   String?
+  policeRegDate DateTime?
+  status        String   @default("ACTIVE") // ACTIVE | ENDED
+  notes         String?
+  createdAt     DateTime @default(now())
+  invoices      RentInvoice[]
+}
+
+model RentInvoice {
+  id         String   @id @default(cuid())
+  agencyId   String
+  leaseId    String
+  lease      Lease    @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+  period     String
+  amount     Float
+  paid       Float    @default(0)
+  dueDate    DateTime
+  paidAt     DateTime?
+  method     String?
+  remindedAt DateTime?
+
+  @@unique([leaseId, period])
+}
+
+// ======================= CONSTRUCTION =======================
+model BudgetLine {
+  id        String @id @default(cuid())
+  agencyId  String
+  projectId String
+  code      String
+  name      String
+  budget    Float
+}
+
+model PurchaseOrder {
+  id           String   @id @default(cuid())
+  agencyId     String
+  projectId    String
+  budgetLineId String?
+  number       String
+  vendor       String
+  date         DateTime
+  items        String
+  total        Float
+  status       String   @default("DRAFT") // DRAFT | APPROVED | RECEIVED | PAID | CANCELLED
+  createdBy    String?
+  createdAt    DateTime @default(now())
+}
+
+model ContractorBill {
+  id              String   @id @default(cuid())
+  agencyId        String
+  projectId       String
+  budgetLineId    String?
+  contractor      String
+  billNo          String
+  date            DateTime
+  workDone        Float
+  retentionPct    Float    @default(5)
+  advanceRecovery Float    @default(0)
+  netPayable      Float
+  status          String   @default("SUBMITTED") // SUBMITTED | APPROVED | PAID | REJECTED
+  note            String?
+  createdAt       DateTime @default(now())
+}
+
+// ======================= HR & PAYROLL =======================
+model Employee {
+  id          String   @id @default(cuid())
+  agencyId    String
+  userId      String?
+  name        String
+  cnic        String?
+  phone       String?
+  designation String?
+  basicSalary Float
+  allowances  Float    @default(0)
+  joinDate    DateTime
+  bankAccount String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  attendance  Attendance[]
+  payslips    Payslip[]
+}
+
+model Attendance {
+  id         String   @id @default(cuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date       String
+  status     String   // P | A | L | H
+  note       String?
+
+  @@unique([employeeId, date])
+}
+
+model PayrollRun {
+  id        String   @id @default(cuid())
+  agencyId  String
+  period    String
+  status    String   @default("DRAFT") // DRAFT | POSTED
+  total     Float    @default(0)
+  postedAt  DateTime?
+  createdAt DateTime @default(now())
+  payslips  Payslip[]
+
+  @@unique([agencyId, period])
+}
+
+model Payslip {
+  id         String     @id @default(cuid())
+  runId      String
+  run        PayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  employeeId String
+  employee   Employee   @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  basic      Float
+  allowances Float
+  commission Float      @default(0)
+  absentDays Float      @default(0)
+  deductions Float      @default(0)
+  tax        Float      @default(0)
+  net        Float
+}
+
+// ======================= COMPLIANCE (FBR DNFBP / AML) =======================
+model KycRecord {
+  id              String   @id @default(cuid())
+  agencyId        String
+  dealId          String?
+  partyName       String
+  role            String   // BUYER | SELLER
+  cnic            String?
+  nationality     String   @default("Pakistani")
+  occupation      String?
+  sourceOfFunds   String?
+  pep             Boolean  @default(false)
+  highRiskCountry Boolean  @default(false)
+  cashAmount      Float    @default(0)
+  thirdPartyPayer Boolean  @default(false)
+  riskScore       Int      @default(0)
+  riskLevel       String   @default("LOW") // LOW | MEDIUM | HIGH
+  status          String   @default("PENDING") // PENDING | VERIFIED | REJECTED
+  verifiedBy      String?
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model StrLog {
+  id         String   @id @default(cuid())
+  agencyId   String
+  kycId      String?
+  dealId     String?
+  kind       String   @default("STR") // STR | CTR
+  reason     String
+  amount     Float    @default(0)
+  reported   Boolean  @default(false)
+  reportRef  String?
+  reportedAt DateTime?
+  createdBy  String?
+  createdAt  DateTime @default(now())
+}
+
+// ======================= DOCUMENTS (AI processing) =======================
+model Document {
+  id         String   @id @default(cuid())
+  agencyId   String
+  leadId     String?
+  dealId     String?
+  propertyId String?
+  name       String
+  mime       String
+  size       Int
+  path       String   // storage key (local disk now, S3 later)
+  kind       String   @default("AUTO") // AUTO | CNIC | FARD | ALLOTMENT | AGREEMENT | BRIEF | OTHER
+  status     String   @default("UPLOADED") // UPLOADED | PROCESSING | DONE | NEEDS_OCR | FAILED
+  text       String?
+  summary    String?
+  fields     String?  // JSON [{key,label,value,confidence,source}]
+  missing    String?  // JSON [string]
+  flags      String?  // JSON [string]
+  error      String?
+  uploadedBy String?
+  createdAt  DateTime @default(now())
+  processedAt DateTime?
+
+  @@index([agencyId, leadId])
+}
+
+// ======================= PROPOSALS =======================
+model Proposal {
+  id          String   @id @default(cuid())
+  agencyId    String
+  leadId      String
+  dealId      String?
+  title       String
+  template    String   // SALE | RENT | INVEST | PAYMENT_PLAN
+  status      String   @default("DRAFT") // DRAFT | APPROVED | SENT | VIEWED | ACCEPTED | DECLINED
+  sections    String   // JSON [{key,title,body,ai}]
+  propertyIds String   @default("[]")
+  token       String   @unique
+  validUntil  DateTime
+  sentAt      DateTime?
+  viewedAt    DateTime?
+  respondedAt DateTime?
+  responseNote String?
+  createdBy   String?
+  approvedBy  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([agencyId, leadId])
+}
+
+// ======================= FOLLOW-UP SEQUENCES & TASKS =======================
+model Sequence {
+  id        String   @id @default(cuid())
+  agencyId  String
+  name      String
+  trigger   String   @default("MANUAL") // MANUAL | LEAD_CREATED
+  active    Boolean  @default(true)
+  steps     String   // JSON [{day, channel: WHATSAPP|EMAIL|TASK, subject?, body}]
+  createdAt DateTime @default(now())
+  enrollments SequenceEnrollment[]
+}
+
+model SequenceEnrollment {
+  id         String   @id @default(cuid())
+  agencyId   String
+  sequenceId String
+  sequence   Sequence @relation(fields: [sequenceId], references: [id], onDelete: Cascade)
+  leadId     String
+  step       Int      @default(0)
+  nextAt     DateTime
+  status     String   @default("ACTIVE") // ACTIVE | DONE | STOPPED
+  stopReason String?
+  createdAt  DateTime @default(now())
+
+  @@unique([sequenceId, leadId])
+  @@index([agencyId, status, nextAt])
+}
+
+model Task {
+  id         String   @id @default(cuid())
+  agencyId   String
+  leadId     String?
+  assignedId String?
+  title      String
+  dueAt      DateTime
+  done       Boolean  @default(false)
+  doneAt     DateTime?
+  source     String   @default("MANUAL") // MANUAL | SEQUENCE | WORKFLOW
+  createdAt  DateTime @default(now())
+
+  @@index([agencyId, done, dueAt])
+}
+
+// ======================= WORKFLOW ENGINE =======================
+model WorkflowRun {
+  id        String   @id @default(cuid())
+  agencyId  String
+  workflow  String
+  event     String
+  entityId  String?
+  status    String   // OK | SKIPPED | ERROR
+  detail    String?
+  ms        Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([agencyId, createdAt])
+}

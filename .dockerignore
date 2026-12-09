@@ -1,0 +1,13 @@
+node_modules
+.next
+.env
+.env.*
+!.env.production.example
+*.db
+*.db-journal
+uploads
+backups
+scripts
+.git
+README.md
+DEPLOY.md

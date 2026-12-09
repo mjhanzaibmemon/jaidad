@@ -1,0 +1,75 @@
+# Jaidad OS — production stack on one server (EC2 / Lightsail / any VPS with Docker).
+#   cp .env.production.example .env.production   # fill it in
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+#
+# Services: app (Next.js), db (PostgreSQL 16), caddy (HTTPS with automatic Let's Encrypt),
+#           ops (daily cron call + nightly pg_dump backups with 14-day retention).
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: jaidad
+      POSTGRES_USER: jaidad
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jaidad -d jaidad"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # not published to the internet; only the app and ops containers can reach it
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env.production
+    environment:
+      DATABASE_URL: postgresql://jaidad:${POSTGRES_PASSWORD}@db:5432/jaidad?schema=public
+      UPLOAD_DIR: /data/uploads
+      APP_URL: https://${DOMAIN}
+    volumes:
+      - uploads:/data/uploads
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  ops:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: jaidad
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: jaidad
+      CRON_SECRET: ${CRON_SECRET:?set CRON_SECRET}
+    volumes:
+      - ./deploy/ops.sh:/ops.sh:ro
+      - ./backups:/backups
+    entrypoint: ["sh", "/ops.sh"]
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:

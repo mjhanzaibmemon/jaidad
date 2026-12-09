@@ -1,0 +1,11 @@
+node_modules
+.next
+.env
+*.db
+*.db-journal
+next-env.d.ts
+*.tsbuildinfo
+uploads
+backups
+.env.production
+*.log
