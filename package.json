@@ -15,7 +15,9 @@
     "db:dev": "prisma dev --name jaidad --db-port 51214 --shadow-db-port 51215 --detach",
     "db:migrate": "prisma migrate deploy",
     "smoke": "tsx --env-file=.env scripts/smoke-ai-workflows.ts",
-    "bundle": "bash scripts/make-bundle.sh"
+    "bundle": "bash scripts/make-bundle.sh",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@prisma/client": "^6.16.0",
@@ -38,7 +40,8 @@
     "prisma": "^6.16.0",
     "tailwindcss": "^4.1.0",
     "tsx": "^4.20.0",
-    "typescript": "^5.8.0"
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.7"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
