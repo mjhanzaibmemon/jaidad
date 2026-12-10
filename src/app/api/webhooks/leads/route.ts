@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { nextAgent } from "@/lib/matching";
 import { parseQuery } from "@/lib/nlsearch";
 import { emitSafe } from "@/lib/workflows";
+import { findDuplicateLead, phoneKey } from "@/lib/dedupe";
 
 const SOURCES = new Set(["ZAMEEN", "GRAANA", "OLX", "FACEBOOK", "INSTAGRAM", "WEBSITE", "WHATSAPP", "WALK_IN", "REFERRAL", "OTHER"]);
 
@@ -29,14 +30,13 @@ export async function POST(req: Request) {
   const s = (k: string) => (body[k] == null ? "" : String(body[k]).trim());
   const name = s("name") || s("full_name") || "Unknown";
   const phone = s("phone") || s("phone_number") || s("mobile");
-  if (!phone) return NextResponse.json({ error: "phone required" }, { status: 400 });
+  if (!phoneKey(phone)) return NextResponse.json({ error: "valid phone required" }, { status: 400 });
 
   const message = s("message") || s("notes") || s("inquiry");
   const f = parseQuery(`${message} ${s("area")} ${s("city")} ${s("budget")}`);
   const source = SOURCES.has(s("source").toUpperCase()) ? s("source").toUpperCase() : "WEBSITE";
 
-  const digits = phone.replace(/\D/g, "").slice(-10);
-  const dup = await db.lead.findFirst({ where: { agencyId: agency.id, phone: { contains: digits } } });
+  const dup = await findDuplicateLead(agency.id, phone);
   if (dup) {
     await db.activity.create({ data: { agencyId: agency.id, leadId: dup.id, type: "SYSTEM", body: `Repeat inquiry via ${source}: ${message}`.slice(0, 1000) } });
     await db.lead.update({ where: { id: dup.id }, data: { nextFollowUp: new Date(), temperature: "HOT" } });

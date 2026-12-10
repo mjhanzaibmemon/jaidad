@@ -8,6 +8,7 @@ import { audit } from "@/lib/audit";
 import { toMarla, sizeLabel, pkr } from "@/lib/format";
 import { parseAmount } from "@/lib/parse";
 import { aiListingDescription } from "@/lib/ai";
+import { tryHold } from "@/lib/inventory";
 
 function propertyData(form: FormData) {
   const size = parseFloat(String(form.get("size") || "0")) || 0;
@@ -67,11 +68,7 @@ export async function updateProperty(id: string, form: FormData) {
 export async function holdProperty(id: string, form: FormData) {
   const user = await requireUser();
   const hours = Math.min(168, Math.max(1, parseInt(String(form.get("hours") || "24")) || 24));
-  const res = await db.property.updateMany({
-    where: { id, agencyId: user.agencyId, status: "AVAILABLE" },
-    data: { status: "HOLD", holdUntil: new Date(Date.now() + hours * 3600_000), holdById: user.id },
-  });
-  if (res.count === 0) redirect(`/inventory/${id}?error=Ye%20unit%20available%20nahi%20(kisi%20ne%20hold%20ya%20sell%20kar%20di)`);
+  if (!(await tryHold(user.agencyId, id, user.id, hours))) redirect(`/inventory/${id}?error=Ye%20unit%20available%20nahi%20(kisi%20ne%20hold%20ya%20sell%20kar%20di)`);
   await audit(user, "HOLD", "Property", id, `${hours}h`);
   revalidatePath(`/inventory/${id}`);
 }

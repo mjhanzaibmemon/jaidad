@@ -7,6 +7,7 @@ import { matchesForLead, nextAgent } from "./matching";
 import { conversationFor, sendText } from "./whatsapp";
 import { label, pkr, sizeLabel } from "./format";
 import { emitSafe } from "./workflows";
+import { findDuplicateLead } from "./dedupe";
 
 const HUMAN_WORDS = /\b(call|phone karo|baat karni|agent|insaan|human|manager|visit|dekhne|token|bayana|discount|kam karo|final price|complain)\b/i;
 
@@ -38,8 +39,7 @@ async function ensureLead(agency: Agency, conv: Conversation, name: string | nul
     const l = await db.lead.findUnique({ where: { id: conv.leadId } });
     if (l) return l;
   }
-  const digits = conv.phone.slice(-10);
-  const existing = await db.lead.findFirst({ where: { agencyId: agency.id, phone: { contains: digits } }, orderBy: { createdAt: "desc" } });
+  const existing = await findDuplicateLead(agency.id, conv.phone);
   if (existing) return existing;
   const f = parseQuery(text);
   const agent = await nextAgent(agency.id);

@@ -9,6 +9,7 @@ import { nextAgent } from "@/lib/matching";
 import { toMarla } from "@/lib/format";
 import { parseAmount } from "@/lib/parse";
 import { emitSafe } from "@/lib/workflows";
+import { findDuplicateLead, phoneKey } from "@/lib/dedupe";
 
 function leadData(form: FormData) {
   const num = (k: string) => parseAmount(String(form.get(k) || ""));
@@ -45,8 +46,7 @@ export async function createLead(form: FormData) {
   if (!data.name || !data.phone) redirect("/leads/new?error=Naam%20aur%20phone%20zaroori%20hain");
 
   // duplicate check within agency (same phone)
-  const digits = data.phone.replace(/\D/g, "").slice(-10);
-  const dup = await db.lead.findFirst({ where: { agencyId: user.agencyId, phone: { contains: digits } } });
+  const dup = await findDuplicateLead(user.agencyId, data.phone);
   if (dup) {
     await db.activity.create({ data: { agencyId: user.agencyId, leadId: dup.id, userId: user.id, type: "SYSTEM", body: `Duplicate inquiry again via ${data.source}` } });
     redirect(`/leads/${dup.id}?dup=1`);
@@ -145,8 +145,7 @@ export async function importLeads(form: FormData) {
     const name = cols[idx("name")] ?? "";
     const phone = cols[idx("phone")] ?? cols[idx("mobile")] ?? "";
     if (!name || !phone) { skipped++; continue; }
-    const digits = phone.replace(/\D/g, "").slice(-10);
-    if (await db.lead.findFirst({ where: { agencyId: user.agencyId, phone: { contains: digits } } })) { skipped++; continue; }
+    if (!phoneKey(phone) || (await findDuplicateLead(user.agencyId, phone))) { skipped++; continue; }
     const agent = await nextAgent(user.agencyId);
     const src = (cols[idx("source")] || "OTHER").toUpperCase().replace(/\s+/g, "_");
     const imported = await db.lead.create({
