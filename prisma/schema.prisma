@@ -97,6 +97,7 @@ model Lead {
 
   name        String
   phone       String
+  phoneKey    String?  // last 10 digits of phone, set automatically; used for duplicate detection
   email       String?
   cnic        String?
   source      String   @default("WALK_IN") // ZAMEEN | GRAANA | OLX | FACEBOOK | INSTAGRAM | WEBSITE | WHATSAPP | WALK_IN | REFERRAL | OTHER
@@ -130,6 +131,7 @@ model Lead {
 
   @@index([agencyId, stage])
   @@index([agencyId, nextFollowUp])
+  @@index([agencyId, phoneKey])
 }
 
 model Activity {

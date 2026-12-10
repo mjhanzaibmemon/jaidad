@@ -1,19 +1,14 @@
 import { db } from "./db";
+import { phoneKey } from "./phone";
+
+export { phoneKey };
 
 /**
- * Comparable key for a Pakistani / international phone number: the last 10 digits.
- * "0300-1234567", "+92 300 1234567" and "923001234567" all give "3001234567".
- * Returns null when there are too few digits to compare safely.
+ * Existing lead in this agency with the same phone number, newest first.
+ * Compares the normalised key exactly (indexed), so "0300-1112233" and "+92 300 1112233" match.
  */
-export function phoneKey(raw: string | null | undefined): string | null {
-  const digits = String(raw ?? "").replace(/\D/g, "");
-  if (digits.length < 7) return null; // an empty key would match every lead via `contains`
-  return digits.slice(-10);
-}
-
-/** Existing lead in this agency with the same phone number, newest first. */
 export async function findDuplicateLead(agencyId: string, phone: string) {
   const key = phoneKey(phone);
   if (!key) return null;
-  return db.lead.findFirst({ where: { agencyId, phone: { contains: key } }, orderBy: { createdAt: "desc" } });
+  return db.lead.findFirst({ where: { agencyId, phoneKey: key }, orderBy: { createdAt: "desc" } });
 }
