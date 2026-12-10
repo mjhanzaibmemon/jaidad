@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: jaidad
+          POSTGRES_PASSWORD: jaidad
+          POSTGRES_DB: jaidad_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U jaidad -d jaidad_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://jaidad:jaidad@localhost:5432/jaidad_test?schema=public
+      SESSION_SECRET: ci-only-not-a-secret
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Migrations apply cleanly to an empty database
+        run: npx prisma migrate deploy
+
+      - name: Schema and migrations are in sync
+        run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+
+      - name: Tests (unit + PostgreSQL)
+        run: npx vitest run
+
+      - name: Production build
+        run: npx next build
