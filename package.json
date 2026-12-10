@@ -14,7 +14,8 @@
     "postinstall": "prisma generate",
     "db:dev": "prisma dev --name jaidad --db-port 51214 --shadow-db-port 51215 --detach",
     "db:migrate": "prisma migrate deploy",
-    "smoke": "tsx --env-file=.env scripts/smoke-ai-workflows.ts"
+    "smoke": "tsx --env-file=.env scripts/smoke-ai-workflows.ts",
+    "bundle": "bash scripts/make-bundle.sh"
   },
   "dependencies": {
     "@prisma/client": "^6.16.0",

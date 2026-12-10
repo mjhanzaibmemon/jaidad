@@ -1,7 +1,4 @@
-{
-	email {$ACME_EMAIL}
-}
-
+# HTTPS certificate is issued and renewed automatically (Let's Encrypt / ZeroSSL).
 {$DOMAIN} {
 	encode zstd gzip
 	# uploads (documents, payment screenshots) are limited in the app; keep the proxy limit a bit higher

@@ -1,0 +1,79 @@
+# Small-server stack (1 GB RAM): app is a prebuilt bundle, migrations run from the
+# build machine through an SSH tunnel to db on 127.0.0.1:5432 (never public).
+#   docker compose --env-file .env.production up -d --build
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: jaidad
+      POSTGRES_USER: jaidad
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=40"]
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jaidad -d jaidad"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 256m
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.runtime
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env.production
+    environment:
+      DATABASE_URL: postgresql://jaidad:${POSTGRES_PASSWORD}@db:5432/jaidad?schema=public&connection_limit=5
+      APP_URL: https://${DOMAIN}
+    volumes:
+      - uploads:/data/uploads
+    mem_limit: 450m
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443/tcp" # UDP 443 is used by the VPN on this host, so no HTTP/3
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    mem_limit: 96m
+
+  ops:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: jaidad
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: jaidad
+      CRON_SECRET: ${CRON_SECRET:?set CRON_SECRET}
+    volumes:
+      - ./ops.sh:/ops.sh:ro
+      - ./backups:/backups
+    entrypoint: ["sh", "/ops.sh"]
+    mem_limit: 64m
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:

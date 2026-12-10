@@ -9,3 +9,5 @@ uploads
 backups
 .env.production
 *.log
+deploy-bundle
+jaidad-bundle.tgz
